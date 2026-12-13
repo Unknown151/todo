@@ -119,7 +119,7 @@
   .actions button { flex: 1; min-height: 52px; background: none; border: 0; font-weight: 600; font-size: 16px; color: var(--accent-text); }
   .actions button + button { border-left: 1px solid var(--line); }
   .actions button.to-done { background: var(--accent-bg); }
-  .col[data-status="done"] .card .title { text-decoration: line-through; text-decoration-color: var(--strike); }
+  .col[data-status="done"] .card .title .t { text-decoration: line-through; text-decoration-color: var(--strike); }
 
   @media (min-width: 900px) {
     .tabs { display: none; }
@@ -510,7 +510,7 @@ function cardHtml(t) {
   const cls = ['card', waiting.length && 'blocked', t.id < 0 && 'pending'].filter(Boolean).join(' ');
   return `<article class="${cls}" data-id="${t.id}"${canDrag && t.id > 0 ? ' draggable="true"' : ''}>
     <div class="card-body" role="button" tabindex="0" data-open="${t.id}">
-      <span class="title">${esc(t.title)}</span>
+      <span class="title">${t.status === 'done' ? '✅ ' : ''}<span class="t">${esc(t.title)}</span></span>
       <span class="meta">
         <span class="tag a-${t.area}">${AREA[t.area] || esc(t.area)}</span>
         ${t.assignee ? `<span>👤 ${esc(t.assignee)}</span>` : ''}
@@ -743,7 +743,7 @@ function renderDetailLists() {
   if (!D) return;
   const deps = depsOf(D.id);
   $('#dDeps').innerHTML = deps.length
-    ? deps.map((d) => `<li><span class="grow">${esc(d.title)}</span><span class="st${d.status === 'done' ? ' st-done' : ''}">${STATUS[d.status]}</span>
+    ? deps.map((d) => `<li><span class="grow">${esc(d.title)}</span><span class="st${d.status === 'done' ? ' st-done' : ''}">${d.status === 'done' ? '✅ ' : ''}${STATUS[d.status]}</span>
         <button class="btn small" data-rmdep="${d.id}" aria-label="Fjern">✕</button></li>`).join('')
     : '<li class="muted">Venter ikke på noget</li>';
   const blocks = blockersOf(D.id);
