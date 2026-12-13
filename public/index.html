@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Renoveringstavle</title>
 <meta name="theme-color" content="#f4f1ea">
+<script>
+  // Sæt temaet før siden tegnes. 'auto' følger telefonens indstilling.
+  (function () {
+    var t = 'auto';
+    try { t = localStorage.getItem('tema') || 'auto'; } catch (e) {}
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    if (dark) document.documentElement.dataset.theme = 'dark';
+  })();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tavle">
@@ -15,12 +24,26 @@
 <style>
   :root {
     --bg: #f4f1ea; --card: #fffdf9; --ink: #2b2a27; --muted: #6f6b63; --line: #e2dccf;
-    --accent: #3d6b55; --accent-bg: #e3ede7; --danger: #a8402c; --danger-bg: #f6e1dc; --wait: #7a5a12;
-    --col: #ebe6db; --radius: 14px;
+    --accent: #3d6b55; --accent-text: #3d6b55; --accent-bg: #e3ede7; --danger: #a8402c; --danger-bg: #f6e1dc; --wait: #7a5a12;
+    --col: #ebe6db; --blocked-bg: #f6f3ec; --pressed-bg: #2b2a27; --pressed-ink: #fff;
+    --toast-bg: #2b2a27; --toast-ink: #fff; --toast-action: #b7e0c8; --strike: rgba(0,0,0,.25);
+    --radius: 14px;
     --a-hovedhus: #dde7f2; --a-hovedhus-ink: #2f5277;
     --a-anneks: #e0ecdd; --a-anneks-ink: #3b6a3f;
     --a-udenfor: #f3e7c9; --a-udenfor-ink: #74560f;
     --a-andet: #ebe5f0; --a-andet-ink: #5d4e74;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1a18; --card: #2a2825; --ink: #ebe7df; --muted: #a29d93; --line: #3b3934;
+    --accent: #467a60; --accent-text: #8fc6a8; --accent-bg: #243a2f; --danger: #ec8f7b; --danger-bg: #43251f; --wait: #dcb862;
+    --col: #232220; --blocked-bg: #232220; --pressed-bg: #ebe7df; --pressed-ink: #1b1a18;
+    --toast-bg: #3a3834; --toast-ink: #f3efe7; --toast-action: #8fc6a8; --strike: rgba(255,255,255,.3);
+    --a-hovedhus: #22323f; --a-hovedhus-ink: #9fc3e8;
+    --a-anneks: #24362a; --a-anneks-ink: #a3d1a7;
+    --a-udenfor: #3a311f; --a-udenfor-ink: #e3c47e;
+    --a-andet: #312b3b; --a-andet-ink: #c6b8de;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -38,7 +61,7 @@
   /* Top */
   .top { display: flex; gap: 10px; align-items: flex-start; padding: calc(env(safe-area-inset-top) + 12px) 14px 4px; }
   #milestones { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .ms { display: inline-block; align-self: flex-start; background: var(--accent-bg); color: var(--accent); font-weight: 700; font-size: 18px; padding: 8px 14px; border-radius: 12px; }
+  .ms { display: inline-block; align-self: flex-start; background: var(--accent-bg); color: var(--accent-text); font-weight: 700; font-size: 18px; padding: 8px 14px; border-radius: 12px; }
   .ms.soon { background: var(--danger-bg); color: var(--danger); }
   .ms .d { font-weight: 500; opacity: .85; white-space: nowrap; }
   .app-title { font-weight: 700; font-size: 18px; padding: 8px 0; }
@@ -49,14 +72,14 @@
   .add-bar { position: sticky; top: 0; z-index: 6; background: var(--bg); padding: 8px 14px; }
   #quickAdd { display: flex; gap: 8px; }
   #quickInput { flex: 1; min-width: 0; padding: 14px 16px; font-size: 18px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); }
-  #quickInput:focus { outline: none; border-color: var(--accent); }
+  #quickInput:focus { outline: none; border-color: var(--accent-text); }
   #quickAdd button { flex: none; padding: 0 20px; border: 0; border-radius: var(--radius); background: var(--accent); color: #fff; font-weight: 700; font-size: 18px; min-height: 54px; }
 
   /* Filtre */
   .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 15px; font-size: 15px; min-height: 42px; }
-  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .chip[aria-pressed="true"] { background: var(--pressed-bg); border-color: var(--pressed-bg); color: var(--pressed-ink); }
 
   /* Faner (mobil) */
   .tabs { display: flex; margin: 10px 14px; background: var(--col); border-radius: 14px; padding: 4px; gap: 4px; }
@@ -71,7 +94,7 @@
   .col h2 { display: none; }
   .list { min-height: 80px; }
   .empty { color: var(--muted); text-align: center; padding: 28px 8px; }
-  .drop-marker { height: 4px; background: var(--accent); border-radius: 4px; margin: -2px 0 8px; }
+  .drop-marker { height: 4px; background: var(--accent-text); border-radius: 4px; margin: -2px 0 8px; }
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
   .card.dragging { opacity: .4; }
@@ -85,13 +108,13 @@
   .a-udenfor { background: var(--a-udenfor); color: var(--a-udenfor-ink); }
   .a-andet { background: var(--a-andet); color: var(--a-andet-ink); }
   .wait { display: block; margin-top: 8px; font-size: 14px; color: var(--wait); }
-  .card.blocked { background: #f6f3ec; }
+  .card.blocked { background: var(--blocked-bg); }
   .card.blocked .title, .card.blocked .meta { opacity: .55; }
   .actions { display: flex; border-top: 1px solid var(--line); }
-  .actions button { flex: 1; min-height: 52px; background: none; border: 0; font-weight: 600; font-size: 16px; color: var(--accent); }
+  .actions button { flex: 1; min-height: 52px; background: none; border: 0; font-weight: 600; font-size: 16px; color: var(--accent-text); }
   .actions button + button { border-left: 1px solid var(--line); }
   .actions button.to-done { background: var(--accent-bg); }
-  .col[data-status="done"] .card .title { text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+  .col[data-status="done"] .card .title { text-decoration: line-through; text-decoration-color: var(--strike); }
 
   @media (min-width: 900px) {
     .tabs { display: none; }
@@ -106,9 +129,9 @@
 
   /* Toast */
   #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 50;
-    display: flex; align-items: center; gap: 14px; background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 14px;
-    max-width: calc(100vw - 28px); box-shadow: 0 6px 24px rgba(0,0,0,.2); font-size: 16px; }
-  #toast button { background: none; border: 0; color: #b7e0c8; font-weight: 700; padding: 6px 4px; min-height: 40px; }
+    display: flex; align-items: center; gap: 14px; background: var(--toast-bg); color: var(--toast-ink); padding: 12px 16px; border-radius: 14px;
+    width: max-content; max-width: calc(100vw - 28px); box-shadow: 0 6px 24px rgba(0,0,0,.2); font-size: 16px; }
+  #toast button { background: none; border: 0; color: var(--toast-action); font-weight: 700; padding: 6px 4px; min-height: 40px; }
 
   /* Menu */
   #menu { position: fixed; top: calc(env(safe-area-inset-top) + 66px); right: 14px; z-index: 30; background: var(--card); border: 1px solid var(--line);
@@ -140,7 +163,7 @@
   .field textarea { resize: vertical; min-height: 48px; }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg button { flex: 1 1 auto; min-height: 46px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 0 12px; font-weight: 600; }
-  .seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .seg button[aria-pressed="true"] { background: var(--pressed-bg); border-color: var(--pressed-bg); color: var(--pressed-ink); }
   .people-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .toggle { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 600; }
   .toggle input { width: 24px; height: 24px; accent-color: var(--accent); }
@@ -151,7 +174,7 @@
   .rows li .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .rows li small, .muted { color: var(--muted); font-size: 14px; }
   .st { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--col); white-space: nowrap; }
-  .st-done { background: var(--accent-bg); color: var(--accent); }
+  .st-done { background: var(--accent-bg); color: var(--accent-text); }
   .results { list-style: none; margin: 6px 0 0; padding: 0; }
   .results button { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; min-height: 50px; }
   .detail-foot { display: flex; gap: 10px; margin-top: 30px; }
@@ -204,6 +227,7 @@
   <button data-menu="archive">🗄️ Arkiv</button>
   <button data-menu="milestones">📅 Milepæle</button>
   <button data-menu="name">👤 Skift navn</button>
+  <button data-menu="theme" id="themeBtn">🌗 Tema</button>
 </div>
 
 <!-- Detaljevisning -->
@@ -927,6 +951,30 @@ async function createMilestone(form) {
   }
 }
 
+// ---------- Tema ----------
+
+const THEMES = ['auto', 'dark', 'light'];
+const THEME_LABEL = { auto: 'Auto', dark: 'Mørkt', light: 'Lyst' };
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+
+function applyTheme() {
+  const t = localStorage.getItem('tema') || 'auto';
+  const dark = t === 'dark' || (t === 'auto' && darkQuery.matches);
+  if (dark) document.documentElement.dataset.theme = 'dark';
+  else delete document.documentElement.dataset.theme;
+  $('meta[name="theme-color"]').content = dark ? '#1b1a18' : '#f4f1ea';
+  $('#themeBtn').textContent = `${dark ? '🌙' : '☀️'} Tema: ${THEME_LABEL[t]}`;
+}
+
+function cycleTheme() {
+  const t = localStorage.getItem('tema') || 'auto';
+  const next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length];
+  localStorage.setItem('tema', next);
+  applyTheme();
+}
+
+darkQuery.addEventListener('change', applyTheme);
+
 // ---------- Navn ----------
 
 let nameResolve = null;
@@ -966,6 +1014,7 @@ document.addEventListener('click', (e) => {
   }
   const d = el.dataset;
   if (el.id !== 'menuBtn' && !el.closest('#menu')) $('#menu').hidden = true;
+  else if (el.closest('#menu') && d.menu !== 'theme') $('#menu').hidden = true;
 
   if (d.open) openDetail(Number(d.open));
   else if (d.move) moveTask(Number(d.move), d.to);
@@ -988,6 +1037,7 @@ document.addEventListener('click', (e) => {
   else if (d.menu === 'archive') openArchive();
   else if (d.menu === 'milestones') openMilestones();
   else if (d.menu === 'name') askName(true);
+  else if (d.menu === 'theme') cycleTheme();
   else if (d.name) setName(d.name);
 });
 
@@ -1051,6 +1101,7 @@ setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 30
 
 (async function start() {
   if (history.state?.sheet) history.replaceState(null, '');
+  applyTheme();
   setupDrag();
   setupSwipe();
   render();

@@ -81,7 +81,7 @@ async function login(url, env) {
 
 function lockedPage(badKey) {
   const html = `<!doctype html>
-<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>Renoveringstavle</title>
 <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f1ea;color:#2b2b2b;font:18px/1.5 system-ui,sans-serif;padding:24px;box-sizing:border-box}
@@ -94,6 +94,10 @@ function lockedPage(badKey) {
   form{display:flex;gap:8px;margin-top:12px}
   input{flex:1;min-width:0;font:inherit;padding:12px;border:1px solid #cfcac0;border-radius:12px}
   button{font:inherit;padding:12px 18px;border:0;border-radius:12px;background:#3d6b55;color:#fff}
+  @media (prefers-color-scheme: dark){
+    body{background:#1b1a18;color:#ebe7df} p,details{color:#a29d93} .bad{color:#ec8f7b}
+    input{background:#2a2825;color:#ebe7df;border-color:#3b3934} button{background:#467a60}
+  }
 </style></head>
 <body><main>
   <h1>🔒 Du skal bruge linket fra Rasmus</h1>
