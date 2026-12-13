@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Renoveringstavle</title>
+<meta name="theme-color" content="#f4f1ea">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tavle">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #fffdf9; --ink: #2b2a27; --muted: #6f6b63; --line: #e2dccf;
+    --accent: #3d6b55; --accent-bg: #e3ede7; --danger: #a8402c; --danger-bg: #f6e1dc; --wait: #7a5a12;
+    --col: #ebe6db; --radius: 14px;
+    --a-hovedhus: #dde7f2; --a-hovedhus-ink: #2f5277;
+    --a-anneks: #e0ecdd; --a-anneks-ink: #3b6a3f;
+    --a-udenfor: #f3e7c9; --a-udenfor-ink: #74560f;
+    --a-andet: #ebe5f0; --a-andet-ink: #5d4e74;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 90px);
+  }
+  body.locked { overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  input, textarea { font: inherit; font-size: 17px; color: inherit; }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1400px; margin: 0 auto; }
+
+  /* Top */
+  .top { display: flex; gap: 10px; align-items: flex-start; padding: calc(env(safe-area-inset-top) + 12px) 14px 4px; }
+  #milestones { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ms { display: inline-block; align-self: flex-start; background: var(--accent-bg); color: var(--accent); font-weight: 700; font-size: 18px; padding: 8px 14px; border-radius: 12px; }
+  .ms.soon { background: var(--danger-bg); color: var(--danger); }
+  .ms .d { font-weight: 500; opacity: .85; white-space: nowrap; }
+  .app-title { font-weight: 700; font-size: 18px; padding: 8px 0; }
+  .icon-btn { flex: none; width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 22px; line-height: 1; }
+  #offline { color: var(--danger); font-size: 14px; }
+
+  /* Hurtig-tilføj */
+  .add-bar { position: sticky; top: 0; z-index: 6; background: var(--bg); padding: 8px 14px; }
+  #quickAdd { display: flex; gap: 8px; }
+  #quickInput { flex: 1; min-width: 0; padding: 14px 16px; font-size: 18px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); }
+  #quickInput:focus { outline: none; border-color: var(--accent); }
+  #quickAdd button { flex: none; padding: 0 20px; border: 0; border-radius: var(--radius); background: var(--accent); color: #fff; font-weight: 700; font-size: 18px; min-height: 54px; }
+
+  /* Filtre */
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 15px; font-size: 15px; min-height: 42px; }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+  /* Faner (mobil) */
+  .tabs { display: flex; margin: 10px 14px; background: var(--col); border-radius: 14px; padding: 4px; gap: 4px; }
+  .tabs button { flex: 1; border: 0; background: none; border-radius: 10px; min-height: 48px; font-weight: 600; font-size: 16px; }
+  .tabs button[aria-selected="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .tabs .n { color: var(--muted); font-weight: 500; }
+
+  /* Tavle */
+  .board { padding: 0 14px; }
+  .col { display: none; }
+  .col.active { display: block; }
+  .col h2 { display: none; }
+  .list { min-height: 80px; }
+  .empty { color: var(--muted); text-align: center; padding: 28px 8px; }
+  .drop-marker { height: 4px; background: var(--accent); border-radius: 4px; margin: -2px 0 8px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .card.dragging { opacity: .4; }
+  .card.pending { opacity: .6; }
+  .card-body { display: block; padding: 14px 14px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .card .title { display: block; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 7px; font-size: 14px; color: var(--muted); }
+  .tag { padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+  .a-hovedhus { background: var(--a-hovedhus); color: var(--a-hovedhus-ink); }
+  .a-anneks { background: var(--a-anneks); color: var(--a-anneks-ink); }
+  .a-udenfor { background: var(--a-udenfor); color: var(--a-udenfor-ink); }
+  .a-andet { background: var(--a-andet); color: var(--a-andet-ink); }
+  .wait { display: block; margin-top: 8px; font-size: 14px; color: var(--wait); }
+  .card.blocked { background: #f6f3ec; }
+  .card.blocked .title, .card.blocked .meta { opacity: .55; }
+  .actions { display: flex; border-top: 1px solid var(--line); }
+  .actions button { flex: 1; min-height: 52px; background: none; border: 0; font-weight: 600; font-size: 16px; color: var(--accent); }
+  .actions button + button { border-left: 1px solid var(--line); }
+  .actions button.to-done { background: var(--accent-bg); }
+  .col[data-status="done"] .card .title { text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+
+  @media (min-width: 900px) {
+    .tabs { display: none; }
+    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: start; }
+    .col, .col.active { display: block; background: var(--col); border-radius: 18px; padding: 10px; }
+    .col h2 { display: flex; justify-content: space-between; margin: 4px 6px 10px; font-size: 17px; }
+    .col h2 .n { color: var(--muted); font-weight: 500; }
+    .list { min-height: 50vh; }
+    .add-bar, .top, .chips { padding-left: 24px; padding-right: 24px; }
+    .board { padding: 0 24px; }
+  }
+
+  /* Toast */
+  #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 50;
+    display: flex; align-items: center; gap: 14px; background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 14px;
+    max-width: calc(100vw - 28px); box-shadow: 0 6px 24px rgba(0,0,0,.2); font-size: 16px; }
+  #toast button { background: none; border: 0; color: #b7e0c8; font-weight: 700; padding: 6px 4px; min-height: 40px; }
+
+  /* Menu */
+  #menu { position: fixed; top: calc(env(safe-area-inset-top) + 66px); right: 14px; z-index: 30; background: var(--card); border: 1px solid var(--line);
+    border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; min-width: 230px; }
+  #menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 14px 14px; border-radius: 10px; font-size: 17px; }
+  #menu button:hover { background: var(--bg); }
+  #menu .me { color: var(--muted); font-size: 14px; padding: 8px 14px 4px; }
+
+  /* Sheets */
+  .sheet { position: fixed; inset: 0; z-index: 20; display: flex; }
+  .sheet-inner { flex: 1; display: flex; flex-direction: column; background: var(--bg); min-width: 0; }
+  .sheet-head { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--line); }
+  .sheet-head h2 { flex: 1; margin: 0; font-size: 20px; }
+  .sheet-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px calc(env(safe-area-inset-bottom) + 30px); }
+  @media (min-width: 700px) {
+    .sheet { background: rgba(30, 28, 24, .35); padding: 5vh 16px; }
+    .sheet-inner { max-width: 640px; margin: 0 auto; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+    .sheet-head { padding-top: 12px; }
+  }
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 0 16px; min-height: 48px; font-weight: 600; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.danger { color: var(--danger); }
+  .btn.small { min-height: 40px; padding: 0 12px; font-size: 15px; }
+
+  .field { display: block; margin: 0 0 18px; }
+  .field > .lbl { display: block; font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+  .field input[type="text"], .field input[type="date"], .field textarea, .search {
+    width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .field textarea { resize: vertical; min-height: 48px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { flex: 1 1 auto; min-height: 46px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 0 12px; font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .people-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .toggle { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 600; }
+  .toggle input { width: 24px; height: 24px; accent-color: var(--accent); }
+  .section { margin: 26px 0 0; }
+  .section h3 { font-size: 16px; margin: 0 0 8px; }
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .rows li { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 12px; margin-bottom: 6px; min-height: 52px; }
+  .rows li .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .rows li small, .muted { color: var(--muted); font-size: 14px; }
+  .st { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--col); white-space: nowrap; }
+  .st-done { background: var(--accent-bg); color: var(--accent); }
+  .results { list-style: none; margin: 6px 0 0; padding: 0; }
+  .results button { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; min-height: 50px; }
+  .detail-foot { display: flex; gap: 10px; margin-top: 30px; }
+  .detail-foot .primary { flex: 1; }
+  .hist li { align-items: flex-start; }
+  .hist .when { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .more { display: block; margin: 12px auto 0; }
+
+  /* Navnevælger */
+  #namePicker { position: fixed; inset: 0; z-index: 40; background: rgba(30, 28, 24, .45); display: grid; place-items: center; padding: 16px; }
+  #namePicker .box { background: var(--bg); border-radius: 20px; padding: 22px; width: 100%; max-width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  #namePicker h2 { margin: 0 0 4px; }
+  #namePicker p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+  #nameButtons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  #nameButtons button { min-height: 56px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-weight: 700; font-size: 18px; }
+  #nameForm { display: flex; gap: 8px; }
+  #nameForm input { flex: 1; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+</style>
+</head>
+<body>
+
+<header class="top wrap">
+  <div id="milestones"><span class="app-title">Renoveringstavle</span></div>
+  <span id="offline" hidden>⚠︎ Ingen forbindelse</span>
+  <button id="menuBtn" class="icon-btn" aria-label="Menu" aria-haspopup="true">☰</button>
+</header>
+
+<div class="add-bar">
+  <form id="quickAdd" class="wrap" autocomplete="off">
+    <input id="quickInput" type="text" placeholder="Tilføj opgave…" enterkeyhint="send" aria-label="Ny opgave">
+    <button type="submit">Tilføj</button>
+  </form>
+</div>
+
+<div class="wrap">
+  <div class="chips" id="areaChips" role="group" aria-label="Område"></div>
+  <div class="chips" id="personChips" role="group" aria-label="Person"></div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</div>
+
+<main id="board" class="board wrap">
+  <section class="col" data-status="todo"><h2>Mangler <span class="n"></span></h2><div class="list" data-status="todo"></div></section>
+  <section class="col" data-status="doing"><h2>I gang <span class="n"></span></h2><div class="list" data-status="doing"></div></section>
+  <section class="col" data-status="done"><h2>Færdig <span class="n"></span></h2><div class="list" data-status="done"></div></section>
+</main>
+
+<div id="menu" hidden>
+  <div class="me" id="menuMe"></div>
+  <button data-menu="history">🕘 Historik</button>
+  <button data-menu="archive">🗄️ Arkiv</button>
+  <button data-menu="milestones">📅 Milepæle</button>
+  <button data-menu="name">👤 Skift navn</button>
+</div>
+
+<!-- Detaljevisning -->
+<div class="sheet" id="sheet-detail" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head"><h2>Opgave</h2><button class="btn" data-close>Luk</button></div>
+    <div class="sheet-body">
+      <label class="field"><span class="lbl">Titel</span><textarea id="dTitle" rows="2"></textarea></label>
+      <div class="field"><span class="lbl">Status</span><div class="seg" id="dStatus"></div></div>
+      <div class="field"><span class="lbl">Område</span><div class="seg" id="dArea"></div></div>
+      <label class="field"><span class="lbl">Ansvarlig</span>
+        <input id="dAssignee" type="text" placeholder="Fx Camilla/Rasmus" autocomplete="off">
+        <div class="people-chips" id="dPeople"></div>
+      </label>
+      <label class="field"><span class="lbl">Note</span><textarea id="dNote" rows="3" placeholder="Mål, materialer, hvem der ved hvad…"></textarea></label>
+      <label class="toggle"><input id="dLast" type="checkbox"> 🏁 Skal ske som det sidste</label>
+
+      <div class="section">
+        <h3>⏳ Venter på</h3>
+        <ul class="rows" id="dDeps"></ul>
+        <input class="search" id="dDepSearch" type="text" placeholder="+ Tilføj: søg efter opgave…" autocomplete="off">
+        <ul class="results" id="dDepResults"></ul>
+      </div>
+      <div class="section" id="dBlocksWrap">
+        <h3>Disse venter på denne</h3>
+        <ul class="rows" id="dBlocks"></ul>
+      </div>
+      <div class="section">
+        <h3>Historik</h3>
+        <ul class="rows hist" id="dHistory"></ul>
+      </div>
+      <div class="detail-foot">
+        <button class="btn danger" id="dArchive">Arkivér</button>
+        <button class="btn primary" data-close>Gem og luk</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-history" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head"><h2>Historik</h2><button class="btn" data-close>Luk</button></div>
+    <div class="sheet-body">
+      <ul class="rows hist" id="historyList"></ul>
+      <button class="btn more" id="historyMore" hidden>Vis ældre</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-archive" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head"><h2>Arkiv</h2><button class="btn" data-close>Luk</button></div>
+    <div class="sheet-body"><ul class="rows" id="archiveList"></ul></div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-milestones" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head"><h2>Milepæle</h2><button class="btn" data-close>Luk</button></div>
+    <div class="sheet-body">
+      <div id="msList"></div>
+      <div class="section">
+        <h3>Ny milepæl</h3>
+        <form id="msNew" class="ms-form">
+          <label class="field"><span class="lbl">Titel</span><input type="text" name="title" placeholder="Fx Flyttebil kommer" required></label>
+          <label class="field"><span class="lbl">Dato</span><input type="date" name="date" required></label>
+          <button class="btn primary">Tilføj milepæl</button>
+        </form>
+      </div>
+      <p class="muted section">Fortrudt en milepæl? Find den i Historik og tryk Gendan på oprettelsen.</p>
+    </div>
+  </div>
+</div>
+
+<div id="namePicker" hidden>
+  <div class="box">
+    <h2>Hvem er du?</h2>
+    <p>Navnet bruges kun til at vise, hvem der har lavet hvad.</p>
+    <div id="nameButtons"></div>
+    <form id="nameForm" autocomplete="off">
+      <input id="nameInput" type="text" placeholder="Andet navn…" maxlength="40">
+      <button class="btn primary">OK</button>
+    </form>
+    <button class="btn more" id="nameCancel" hidden>Annullér</button>
+  </div>
+</div>
+
+<div id="toast" hidden><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
+
+<script>
+'use strict';
+
+const STATUS = { todo: 'Mangler', doing: 'I gang', done: 'Færdig' };
+const AREA = { hovedhus: 'Hovedhus', anneks: 'Anneks', udenfor: 'Udenfor', andet: 'Andet' };
+const MOVES = {
+  todo: [['doing', '▶ I gang'], ['done', '✓ Færdig']],
+  doing: [['todo', '↩ Mangler'], ['done', '✓ Færdig']],
+  done: [['todo', '↩ Mangler'], ['doing', '↩ I gang']],
+};
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const q = (s) => `'${esc(s)}'`;
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const canDrag = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+const S = {
+  board: { tasks: [], deps: [], milestones: [], people: [] },
+  lastJson: '',
+  name: localStorage.getItem('navn') || '',
+  filter: { area: '', person: '', ...load('filter', {}) },
+  tab: localStorage.getItem('fane') || 'todo',
+  recent: new Set(),   // nye opgaver vises uanset filter
+  seq: 0,              // tæller lokale ændringer, så en gammel opdatering ikke overskriver dem
+  dragging: false,
+};
+
+// ---------- API ----------
+
+async function api(method, path, body) {
+  const headers = {};
+  if (method !== 'GET') {
+    if (!S.name) await askName();
+    headers['X-User-Name'] = encodeURIComponent(S.name);
+  }
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  let res;
+  try {
+    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
+  } catch {
+    setOffline(true);
+    throw new Error('Ingen forbindelse – prøv igen');
+  }
+  setOffline(false);
+  if (res.status === 401) { location.reload(); throw new Error('Ikke logget ind'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Noget gik galt');
+  return data;
+}
+
+function setOffline(on) { $('#offline').hidden = !on; }
+
+async function refresh() {
+  if (S.dragging) return;
+  const seq = S.seq;
+  try {
+    const board = await api('GET', '/api/board');
+    if (seq !== S.seq) return;
+    const j = JSON.stringify(board);
+    if (j === S.lastJson) return;
+    S.lastJson = j;
+    S.board = board;
+    render();
+    if (D && !$('#sheet-detail').hidden) renderDetailLists();
+  } catch { /* offline-markøren er sat */ }
+}
+
+// ---------- Hjælpere ----------
+
+const taskById = (id) => S.board.tasks.find((t) => t.id === id);
+const depsOf = (id) => S.board.deps.filter((d) => d.task_id === id).map((d) => taskById(d.depends_on)).filter(Boolean);
+const blockersOf = (id) => S.board.deps.filter((d) => d.depends_on === id).map((d) => taskById(d.task_id)).filter(Boolean);
+const tokens = (s) => String(s || '').split(/\s*(?:\/|,|&|\+|\bog\b)\s*/i).map((x) => x.trim()).filter(Boolean);
+
+function allPeople() {
+  const seen = new Map();
+  for (const n of [...S.board.people, ...S.board.tasks.flatMap((t) => tokens(t.assignee))]) {
+    if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, 'da'));
+}
+
+function topOf(status) {
+  const os = S.board.tasks.filter((t) => t.status === status).map((t) => t.sort_order);
+  return os.length ? Math.min(...os) - 1 : 0;
+}
+
+function visible(t) {
+  if (S.recent.has(t.id)) return true;
+  const f = S.filter;
+  if (f.area && t.area !== f.area) return false;
+  if (f.person === '__none') return !t.assignee;
+  if (f.person) return tokens(t.assignee).some((x) => x.toLowerCase() === f.person.toLowerCase());
+  return true;
+}
+
+function sortCol(status, list) {
+  return list.sort((a, b) =>
+    (status === 'todo' ? a.is_last - b.is_last : 0) || a.sort_order - b.sort_order || a.id - b.id);
+}
+
+function localDate(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
+function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function dayDiff(a, b) { return Math.round((startOfDay(a) - startOfDay(b)) / 86400000); }
+const fmtDay = (d) => new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short' }).format(d);
+const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+function when(ts) {
+  const d = new Date(ts.replace(' ', 'T') + 'Z');
+  const diff = dayDiff(new Date(), d);
+  if (diff === 0) return `i dag ${hhmm(d)}`;
+  if (diff === 1) return `i går ${hhmm(d)}`;
+  return `${fmtDay(d)} ${hhmm(d)}`;
+}
+
+let toastTimer;
+function toast(msg, action) {
+  $('#toastMsg').textContent = msg;
+  const btn = $('#toastAction');
+  btn.hidden = !action;
+  if (action) { btn.textContent = action.label || 'Fortryd'; btn.onclick = () => { hideToast(); action.run(); }; }
+  $('#toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, action ? 6000 : 3000);
+}
+function hideToast() { $('#toast').hidden = true; }
+
+// ---------- Render ----------
+
+function render() {
+  renderMilestones();
+  renderFilters();
+  renderBoard();
+}
+
+function renderMilestones() {
+  const today = new Date();
+  const items = S.board.milestones
+    .map((m) => ({ ...m, days: dayDiff(localDate(m.date), today) }))
+    .filter((m) => m.days >= 0)
+    .sort((a, b) => a.days - b.days);
+  $('#milestones').innerHTML = items.length
+    ? items.map((m) => {
+        const day = fmtDay(localDate(m.date));
+        const txt = m.days === 0 ? `${esc(m.title)} i dag!` : m.days === 1 ? `${esc(m.title)} i morgen` : `${esc(m.title)} om ${m.days} dage`;
+        return `<div class="ms${m.days < 3 ? ' soon' : ''}">${txt} <span class="d">(${esc(day)})</span></div>`;
+      }).join('')
+    : '<span class="app-title">Renoveringstavle</span>';
+}
+
+function chip(group, value, label) {
+  return `<button class="chip" data-f="${group}" data-v="${esc(value)}" aria-pressed="${S.filter[group] === value}">${esc(label)}</button>`;
+}
+
+function renderFilters() {
+  const keep = [$('#areaChips').scrollLeft, $('#personChips').scrollLeft];
+  $('#areaChips').innerHTML = chip('area', '', 'Alle områder') + Object.entries(AREA).map(([k, v]) => chip('area', k, v)).join('');
+  $('#personChips').innerHTML = chip('person', '', 'Alle personer') + allPeople().map((n) => chip('person', n, n)).join('') + chip('person', '__none', 'Ingen ansvarlig');
+  [$('#areaChips').scrollLeft, $('#personChips').scrollLeft] = keep;
+}
+
+function cardHtml(t) {
+  const waiting = depsOf(t.id).filter((d) => d.status !== 'done');
+  const cls = ['card', waiting.length && 'blocked', t.id < 0 && 'pending'].filter(Boolean).join(' ');
+  return `<article class="${cls}" data-id="${t.id}"${canDrag && t.id > 0 ? ' draggable="true"' : ''}>
+    <div class="card-body" role="button" tabindex="0" data-open="${t.id}">
+      <span class="title">${esc(t.title)}</span>
+      <span class="meta">
+        <span class="tag a-${t.area}">${AREA[t.area] || esc(t.area)}</span>
+        ${t.assignee ? `<span>👤 ${esc(t.assignee)}</span>` : ''}
+        ${t.is_last ? '<span>🏁 Sidst</span>' : ''}
+        ${t.note ? '<span title="Har en note">📝</span>' : ''}
+      </span>
+      ${waiting.length ? `<span class="wait">⏳ venter på: ${waiting.map((d) => esc(d.title)).join(', ')}</span>` : ''}
+    </div>
+    <div class="actions">${MOVES[t.status].map(([to, label]) =>
+      `<button data-move="${t.id}" data-to="${to}"${to === 'done' ? ' class="to-done"' : ''}>${label}</button>`).join('')}</div>
+  </article>`;
+}
+
+function renderBoard() {
+  const counts = {};
+  for (const status of Object.keys(STATUS)) {
+    const list = sortCol(status, S.board.tasks.filter((t) => t.status === status && visible(t)));
+    counts[status] = list.length;
+    $(`.list[data-status="${status}"]`).innerHTML = list.length
+      ? list.map(cardHtml).join('')
+      : `<div class="empty">${status === 'done' ? 'Intet færdigt endnu' : 'Intet her'}</div>`;
+    $(`.col[data-status="${status}"] h2 .n`).textContent = list.length;
+    $(`.col[data-status="${status}"]`).classList.toggle('active', S.tab === status);
+  }
+  $('#tabs').innerHTML = Object.entries(STATUS).map(([k, v]) =>
+    `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${v} <span class="n">${counts[k]}</span></button>`).join('');
+}
+
+function setTab(tab) {
+  S.tab = tab;
+  localStorage.setItem('fane', tab);
+  renderBoard();
+}
+
+// ---------- Handlinger på tavlen ----------
+
+async function moveTask(id, status, sortOrder, { undoable = true } = {}) {
+  const t = taskById(id);
+  if (!t) return;
+  const prev = { status: t.status, sort_order: t.sort_order };
+  const so = sortOrder ?? topOf(status);
+  S.seq++;
+  Object.assign(t, { status, sort_order: so });
+  renderBoard();
+  try {
+    await api('PATCH', `/api/tasks/${id}`, { status, sort_order: so });
+    if (prev.status !== status) {
+      toast(`Flyttet til ${STATUS[status]}`, undoable && { run: () => moveTask(id, prev.status, prev.sort_order, { undoable: false }) });
+    }
+  } catch (e) {
+    toast(e.message);
+  }
+  refresh();
+}
+
+async function quickAdd(ev) {
+  ev.preventDefault();
+  const input = $('#quickInput');
+  const title = input.value.trim();
+  if (!title) return;
+  if (!S.name) await askName();
+  input.value = '';
+  const area = S.filter.area || 'andet';
+  const temp = { id: -Date.now(), title, area, status: 'todo', assignee: null, note: null, is_last: 0, sort_order: topOf('todo'), archived: 0 };
+  S.seq++;
+  S.board.tasks.push(temp);
+  S.recent.add(temp.id);
+  S.tab = 'todo';
+  renderBoard();
+  try {
+    const r = await api('POST', '/api/tasks', { title, area });
+    S.recent.add(r.id);
+    toast(`Tilføjet: ${title}`);
+  } catch (e) {
+    S.board.tasks = S.board.tasks.filter((t) => t !== temp);
+    renderBoard();
+    if (!input.value) input.value = title;
+    toast(e.message);
+  }
+  refresh();
+}
+
+// ---------- Drag-and-drop (kun desktop) ----------
+
+let marker;
+function setupDrag() {
+  if (!canDrag) return;
+  const board = $('#board');
+  marker = document.createElement('div');
+  marker.className = 'drop-marker';
+  board.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    S.dragging = true;
+    S.dragId = Number(card.dataset.id);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', card.dataset.id);
+    requestAnimationFrame(() => card.classList.add('dragging'));
+  });
+  board.addEventListener('dragend', () => {
+    S.dragging = false;
+    $$('.card.dragging').forEach((c) => c.classList.remove('dragging'));
+    marker.remove();
+  });
+  board.addEventListener('dragover', (e) => {
+    const list = e.target.closest('.list');
+    if (!list || !S.dragging) return;
+    e.preventDefault();
+    const after = $$('.card:not(.dragging)', list).find((c) => {
+      const r = c.getBoundingClientRect();
+      return e.clientY < r.top + r.height / 2;
+    });
+    $('.empty', list)?.remove();
+    if (after) list.insertBefore(marker, after); else list.appendChild(marker);
+  });
+  board.addEventListener('drop', (e) => {
+    const list = e.target.closest('.list');
+    if (!list || !S.dragging) return;
+    e.preventDefault();
+    const neighbour = (el, dir) => {
+      while (el && (!el.classList?.contains('card') || el.classList.contains('dragging'))) el = el[dir];
+      return el ? taskById(Number(el.dataset.id)) : null;
+    };
+    const prev = neighbour(marker.previousElementSibling, 'previousElementSibling');
+    const next = neighbour(marker.nextElementSibling, 'nextElementSibling');
+    const so = prev && next ? (prev.sort_order + next.sort_order) / 2 : next ? next.sort_order - 1 : prev ? prev.sort_order + 1 : 0;
+    const id = S.dragId;
+    S.dragging = false;
+    marker.remove();
+    moveTask(id, list.dataset.status, so);
+  });
+}
+
+// Swipe mellem faner på mobil
+function setupSwipe() {
+  let sx = null, sy = 0;
+  const board = $('#board');
+  board.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  board.addEventListener('touchend', (e) => {
+    if (sx === null || getComputedStyle($('#tabs')).display === 'none') return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    const order = Object.keys(STATUS);
+    const i = order.indexOf(S.tab) + (dx < 0 ? 1 : -1);
+    if (i >= 0 && i < order.length) { setTab(order[i]); window.scrollTo({ top: 0 }); }
+  }, { passive: true });
+}
+
+// ---------- Sheets (med tilbage-knap-understøttelse) ----------
+
+const sheets = [];
+function openSheet(id, onClose) {
+  $('#menu').hidden = true;
+  $(`#sheet-${id}`).hidden = false;
+  document.body.classList.add('locked');
+  sheets.push({ id, onClose });
+  history.pushState({ sheet: sheets.length }, '');
+}
+function closeSheet() { if (sheets.length) history.back(); }
+addEventListener('popstate', () => {
+  const s = sheets.pop();
+  if (!s) return;
+  $(`#sheet-${s.id}`).hidden = true;
+  if (!sheets.length) document.body.classList.remove('locked');
+  s.onClose?.();
+});
+
+// ---------- Detaljevisning ----------
+
+let D = null;
+
+function seg(el, options, value) {
+  el.dataset.value = value;
+  el.innerHTML = Object.entries(options).map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === value}">${v}</button>`).join('');
+}
+
+function renderPeopleChips() {
+  const current = tokens($('#dAssignee').value).map((x) => x.toLowerCase());
+  $('#dPeople').innerHTML = allPeople().map((n) =>
+    `<button type="button" class="chip" data-person="${esc(n)}" aria-pressed="${current.includes(n.toLowerCase())}">${esc(n)}</button>`).join('');
+}
+
+function openDetail(id) {
+  const t = taskById(id);
+  if (!t || id < 0) return;
+  D = { id, orig: { ...t }, skipSave: false };
+  $('#dTitle').value = t.title;
+  seg($('#dStatus'), STATUS, t.status);
+  seg($('#dArea'), AREA, t.area);
+  $('#dAssignee').value = t.assignee || '';
+  $('#dNote').value = t.note || '';
+  $('#dLast').checked = !!t.is_last;
+  $('#dDepSearch').value = '';
+  $('#dDepResults').innerHTML = '';
+  $('#dHistory').innerHTML = '<li class="muted">Henter…</li>';
+  renderPeopleChips();
+  renderDetailLists();
+  openSheet('detail', saveDetail);
+  $('#sheet-detail .sheet-body').scrollTop = 0;
+  loadTaskHistory(id);
+}
+
+function renderDetailLists() {
+  if (!D) return;
+  const deps = depsOf(D.id);
+  $('#dDeps').innerHTML = deps.length
+    ? deps.map((d) => `<li><span class="grow">${esc(d.title)}</span><span class="st${d.status === 'done' ? ' st-done' : ''}">${STATUS[d.status]}</span>
+        <button class="btn small" data-rmdep="${d.id}" aria-label="Fjern">✕</button></li>`).join('')
+    : '<li class="muted">Venter ikke på noget</li>';
+  const blocks = blockersOf(D.id);
+  $('#dBlocksWrap').hidden = !blocks.length;
+  $('#dBlocks').innerHTML = blocks.map((b) => `<li><span class="grow">${esc(b.title)}</span><span class="st">${STATUS[b.status]}</span></li>`).join('');
+  renderDepResults();
+}
+
+function renderDepResults() {
+  const term = $('#dDepSearch').value.trim().toLowerCase();
+  if (!D || !term) { $('#dDepResults').innerHTML = ''; return; }
+  const taken = new Set(depsOf(D.id).map((d) => d.id));
+  const hits = S.board.tasks
+    .filter((t) => t.id > 0 && t.id !== D.id && !taken.has(t.id) && t.title.toLowerCase().includes(term))
+    .slice(0, 8);
+  $('#dDepResults').innerHTML = hits.length
+    ? hits.map((t) => `<li><button type="button" data-adddep="${t.id}">${esc(t.title)}<br><small class="muted">${AREA[t.area]} · ${STATUS[t.status]}</small></button></li>`).join('')
+    : '<li class="muted">Ingen opgaver matcher</li>';
+}
+
+async function loadTaskHistory(id) {
+  try {
+    const { entries } = await api('GET', `/api/tasks/${id}/history`);
+    if (!D || D.id !== id) return;
+    $('#dHistory').innerHTML = entries.map((e) => `<li><span class="grow">${describe(e)}<span class="when">${when(e.ts)}</span></span></li>`).join('')
+      || '<li class="muted">Ingen historik</li>';
+  } catch (e) {
+    $('#dHistory').innerHTML = `<li class="muted">${esc(e.message)}</li>`;
+  }
+}
+
+function detailValues() {
+  return {
+    title: $('#dTitle').value.trim(),
+    status: $('#dStatus').dataset.value,
+    area: $('#dArea').dataset.value,
+    assignee: $('#dAssignee').value.trim() || null,
+    note: $('#dNote').value.trim() || null,
+    is_last: $('#dLast').checked ? 1 : 0,
+  };
+}
+
+async function saveDetail() {
+  if (!D || D.skipSave) return;
+  const { id, orig } = D;
+  const v = detailValues();
+  const diff = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (k === 'title' && !val) continue;
+    if ((val ?? null) !== (orig[k] ?? null)) diff[k] = val;
+  }
+  D = null;
+  if (!Object.keys(diff).length) return;
+  if (diff.status) diff.sort_order = topOf(diff.status);
+  const t = taskById(id);
+  S.seq++;
+  if (t) { Object.assign(t, diff); render(); }
+  try {
+    await api('PATCH', `/api/tasks/${id}`, diff);
+    toast('Gemt');
+  } catch (e) {
+    toast(`Kunne ikke gemme: ${e.message}`);
+  }
+  refresh();
+}
+
+async function archiveTask(id) {
+  S.seq++;
+  S.board.tasks = S.board.tasks.filter((t) => t.id !== id);
+  render();
+  try {
+    await api('POST', `/api/tasks/${id}/archive`);
+    toast('Arkiveret', { run: () => unarchiveTask(id) });
+  } catch (e) {
+    toast(e.message);
+  }
+  refresh();
+}
+
+async function unarchiveTask(id) {
+  try {
+    await api('POST', `/api/tasks/${id}/unarchive`);
+    toast('Hentet tilbage');
+  } catch (e) {
+    toast(e.message);
+  }
+  refresh();
+}
+
+// ---------- Historik ----------
+
+function taskChanges(b, a) {
+  if (!b || !a) return [];
+  const out = [];
+  const t = q(a.title);
+  if (b.title !== a.title) out.push({ short: `titel → ${q(a.title)}`, long: `omdøbte ${q(b.title)} til ${q(a.title)}` });
+  if (b.status !== a.status) out.push({ short: `→ ${STATUS[a.status]}`, long: `flyttede ${t} → ${STATUS[a.status]}` });
+  if (b.area !== a.area) out.push({ short: `område → ${AREA[a.area]}`, long: `satte område for ${t} til ${AREA[a.area]}` });
+  if ((b.assignee || null) !== (a.assignee || null)) {
+    out.push({
+      short: `ansvarlig → ${a.assignee ? esc(a.assignee) : 'ingen'}`,
+      long: a.assignee ? `gav ${t} til ${esc(a.assignee)}` : `fjernede ansvarlig fra ${t}`,
+    });
+  }
+  if ((b.note || null) !== (a.note || null)) out.push({ short: 'note', long: `ændrede noten på ${t}` });
+  if (!!b.is_last !== !!a.is_last) out.push({ short: a.is_last ? '🏁 sidst' : 'ikke sidst', long: a.is_last ? `markerede ${t} som 🏁 sidst` : `fjernede 🏁 fra ${t}` });
+  if (!!b.archived !== !!a.archived) out.push({ short: a.archived ? 'arkiveret' : 'hentet fra arkiv', long: a.archived ? `arkiverede ${t}` : `hentede ${t} tilbage fra arkivet` });
+  if (b.sort_order !== a.sort_order && b.status === a.status) out.push({ short: 'rækkefølge', long: `ændrede rækkefølgen for ${t}` });
+  return out;
+}
+
+function describe(e) {
+  const who = `<b>${esc(e.who || 'Nogen')}</b>`;
+  const b = e.before;
+  const a = e.after;
+  if (e.entity === 'task') {
+    const row = a || b;
+    const t = q(row.title);
+    if (e.action === 'create') return `${who} oprettede ${t}`;
+    const ch = taskChanges(b, a);
+    if (e.action === 'restore') return `${who} gendannede ${t}${ch.length ? ` (${ch.map((c) => c.short).join(', ')})` : ''}`;
+    if (ch.length === 1) return `${who} ${ch[0].long}`;
+    if (!ch.length) return `${who} rettede ${t}`;
+    return `${who} rettede ${t}: ${ch.map((c) => c.short).join(', ')}`;
+  }
+  if (e.entity === 'dep') {
+    const d = a || b;
+    const t = q(e.task_title || `#${d.task_id}`);
+    const dep = q(e.dep_title || `#${d.depends_on}`);
+    const prefix = e.action === 'restore' ? `${who} gendannede:` : `${who}:`;
+    return a ? `${prefix} ${t} venter nu på ${dep}` : `${prefix} ${t} venter ikke længere på ${dep}`;
+  }
+  if (e.entity === 'milestone') {
+    const m = a || b;
+    const t = q(m.title);
+    if (e.action === 'create') return `${who} oprettede milepælen ${t} (${fmtDay(localDate(m.date))})`;
+    if (e.action === 'restore') return a ? `${who} gendannede milepælen ${t} (${fmtDay(localDate(a.date))})` : `${who} fjernede milepælen ${t}`;
+    if (b && a && b.title !== a.title) return `${who} omdøbte milepælen ${q(b.title)} til ${q(a.title)}`;
+    if (a) return `${who} flyttede milepælen ${t} til ${fmtDay(localDate(a.date))}`;
+  }
+  return `${who} ${esc(e.action)}`;
+}
+
+const H = { entries: [], next: null };
+
+function openHistory() {
+  H.entries = [];
+  H.next = null;
+  $('#historyList').innerHTML = '<li class="muted">Henter…</li>';
+  openSheet('history');
+  loadHistory();
+}
+
+async function loadHistory(reset) {
+  if (reset) { H.entries = []; H.next = null; }
+  try {
+    const r = await api('GET', `/api/changelog?limit=50${H.next ? `&before=${H.next}` : ''}`);
+    H.entries.push(...r.entries);
+    H.next = r.next_before;
+    $('#historyList').innerHTML = H.entries.map((e) =>
+      `<li><span class="grow">${describe(e)}<span class="when">${when(e.ts)}</span></span>
+        <button class="btn small" data-restore="${e.id}">Gendan</button></li>`).join('') || '<li class="muted">Ingen ændringer endnu</li>';
+    $('#historyMore').hidden = !H.next;
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function plain(html) { const el = document.createElement('div'); el.innerHTML = html; return el.textContent; }
+
+async function restoreEntry(id) {
+  const e = H.entries.find((x) => x.id === id);
+  if (!e) return;
+  const title = (e.after || e.before).title;
+  let msg;
+  if (!e.before && e.entity === 'task') msg = `Fortryd oprettelsen af '${title}'?\n\nOpgaven bliver arkiveret.`;
+  else if (!e.before && e.entity === 'milestone') msg = `Fjern milepælen '${title}'?`;
+  else if (!e.before && e.entity === 'dep') msg = 'Fjern afhængigheden igen?';
+  else msg = `Gendan til som det var før denne ændring?\n\n${plain(describe(e))}`;
+  if (!confirm(msg)) return;
+  try {
+    const r = await api('POST', `/api/changelog/${id}/restore`);
+    toast(r.changed ? 'Gendannet' : 'Det så allerede sådan ud');
+    await refresh();
+    loadHistory(true);
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+// ---------- Arkiv ----------
+
+async function openArchive() {
+  $('#archiveList').innerHTML = '<li class="muted">Henter…</li>';
+  openSheet('archive');
+  loadArchive();
+}
+
+async function loadArchive() {
+  try {
+    const { tasks } = await api('GET', '/api/archive');
+    $('#archiveList').innerHTML = tasks.map((t) =>
+      `<li><span class="grow">${esc(t.title)}<br><small>${AREA[t.area]} · ${STATUS[t.status]} · arkiveret ${when(t.updated_at)}</small></span>
+        <button class="btn small" data-unarchive="${t.id}">Hent tilbage</button></li>`).join('') || '<li class="muted">Arkivet er tomt</li>';
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+// ---------- Milepæle ----------
+
+function openMilestones() {
+  renderMilestoneForms();
+  openSheet('milestones');
+}
+
+function renderMilestoneForms() {
+  $('#msList').innerHTML = S.board.milestones.map((m) => `
+    <form class="ms-form" data-ms="${m.id}">
+      <label class="field"><span class="lbl">Titel</span><input type="text" name="title" value="${esc(m.title)}" required></label>
+      <label class="field"><span class="lbl">Dato</span><input type="date" name="date" value="${esc(m.date)}" required></label>
+      <button class="btn">Gem</button>
+    </form><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">`).join('') || '<p class="muted">Ingen milepæle endnu.</p>';
+}
+
+async function saveMilestone(form) {
+  const id = Number(form.dataset.ms);
+  const m = S.board.milestones.find((x) => x.id === id);
+  const body = {};
+  const title = form.title.value.trim();
+  const date = form.date.value;
+  if (title && title !== m.title) body.title = title;
+  if (date && date !== m.date) body.date = date;
+  if (!Object.keys(body).length) { toast('Ingen ændringer'); return; }
+  try {
+    await api('PATCH', `/api/milestones/${id}`, body);
+    toast('Milepæl gemt');
+    await refresh();
+    renderMilestoneForms();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function createMilestone(form) {
+  try {
+    await api('POST', '/api/milestones', { title: form.title.value.trim(), date: form.date.value });
+    form.reset();
+    toast('Milepæl tilføjet');
+    await refresh();
+    renderMilestoneForms();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+// ---------- Navn ----------
+
+let nameResolve = null;
+function askName(cancellable = false) {
+  $('#nameButtons').innerHTML = S.board.people.map((n) => `<button type="button" data-name="${esc(n)}">${esc(n)}</button>`).join('');
+  $('#nameInput').value = '';
+  $('#nameCancel').hidden = !cancellable;
+  $('#namePicker').hidden = false;
+  $('#menu').hidden = true;
+  return new Promise((resolve) => { nameResolve = resolve; });
+}
+
+function setName(n) {
+  n = n.trim().slice(0, 40);
+  if (!n) return;
+  S.name = n;
+  localStorage.setItem('navn', n);
+  $('#namePicker').hidden = true;
+  nameResolve?.(n);
+  nameResolve = null;
+}
+
+// ---------- Events ----------
+
+function setFilter(group, value) {
+  S.filter[group] = value;
+  S.recent.clear();
+  localStorage.setItem('filter', JSON.stringify(S.filter));
+  render();
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button, [data-open]');
+  if (!el) {
+    if (!e.target.closest('#menu')) $('#menu').hidden = true;
+    return;
+  }
+  const d = el.dataset;
+  if (el.id !== 'menuBtn' && !el.closest('#menu')) $('#menu').hidden = true;
+
+  if (d.open) openDetail(Number(d.open));
+  else if (d.move) moveTask(Number(d.move), d.to);
+  else if (d.tab) setTab(d.tab);
+  else if (d.f) setFilter(d.f, d.v);
+  else if ('close' in d) closeSheet();
+  else if (el.closest('.seg') && d.v) { const s = el.closest('.seg'); s.dataset.value = d.v; $$('button', s).forEach((b) => b.setAttribute('aria-pressed', b === el)); }
+  else if (d.person) {
+    const cur = tokens($('#dAssignee').value);
+    const i = cur.findIndex((x) => x.toLowerCase() === d.person.toLowerCase());
+    if (i >= 0) cur.splice(i, 1); else cur.push(d.person);
+    $('#dAssignee').value = cur.join('/');
+    renderPeopleChips();
+  }
+  else if (d.adddep) addDep(Number(d.adddep));
+  else if (d.rmdep) removeDep(Number(d.rmdep));
+  else if (d.restore) restoreEntry(Number(d.restore));
+  else if (d.unarchive) unarchiveTask(Number(d.unarchive)).then(loadArchive);
+  else if (d.menu === 'history') openHistory();
+  else if (d.menu === 'archive') openArchive();
+  else if (d.menu === 'milestones') openMilestones();
+  else if (d.menu === 'name') askName(true);
+  else if (d.name) setName(d.name);
+});
+
+async function addDep(depId) {
+  if (!D) return;
+  const id = D.id;
+  try {
+    await api('POST', `/api/tasks/${id}/deps`, { depends_on: depId });
+    $('#dDepSearch').value = '';
+    await refresh();
+    renderDetailLists();
+    loadTaskHistory(id);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function removeDep(depId) {
+  if (!D) return;
+  const id = D.id;
+  try {
+    await api('DELETE', `/api/tasks/${id}/deps/${depId}`);
+    await refresh();
+    renderDetailLists();
+    loadTaskHistory(id);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+$('#menuBtn').addEventListener('click', () => {
+  $('#menuMe').textContent = S.name ? `Du er ${S.name}` : 'Intet navn valgt';
+  $('#menu').hidden = !$('#menu').hidden;
+});
+$('#quickAdd').addEventListener('submit', quickAdd);
+$('#dAssignee').addEventListener('input', renderPeopleChips);
+$('#dDepSearch').addEventListener('input', renderDepResults);
+$('#dArchive').addEventListener('click', async () => {
+  if (!D) return;
+  const id = D.id;
+  await saveDetail();
+  D = { id, skipSave: true };
+  closeSheet();
+  archiveTask(id);
+});
+$('#historyMore').addEventListener('click', () => loadHistory());
+$('#nameForm').addEventListener('submit', (e) => { e.preventDefault(); setName($('#nameInput').value); });
+$('#nameCancel').addEventListener('click', () => { $('#namePicker').hidden = true; });
+$('#msNew').addEventListener('submit', (e) => { e.preventDefault(); createMilestone(e.target); });
+$('#msList').addEventListener('submit', (e) => { e.preventDefault(); saveMilestone(e.target); });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.open) { e.preventDefault(); openDetail(Number(e.target.dataset.open)); return; }
+  if (e.key !== 'Escape') return;
+  if (!$('#menu').hidden) $('#menu').hidden = true;
+  else if (sheets.length) closeSheet();
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 30000);
+
+// ---------- Start ----------
+
+(async function start() {
+  if (history.state?.sheet) history.replaceState(null, '');
+  setupDrag();
+  setupSwipe();
+  render();
+  await refresh();
+  if (!S.name) askName();
+})();
+</script>
+</body>
+</html>
