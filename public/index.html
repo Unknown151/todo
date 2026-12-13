@@ -179,6 +179,8 @@
   .results button { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; min-height: 50px; }
   .detail-foot { display: flex; gap: 10px; margin-top: 30px; }
   .detail-foot .primary { flex: 1; }
+  #sheet-detail.creating .edit-only { display: none !important; }
+  #sheet-detail:not(.creating) .create-only { display: none !important; }
   .hist li { align-items: flex-start; }
   .hist .when { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
   .more { display: block; margin: 12px auto 0; }
@@ -233,7 +235,7 @@
 <!-- Detaljevisning -->
 <div class="sheet" id="sheet-detail" hidden>
   <div class="sheet-inner">
-    <div class="sheet-head"><h2>Opgave</h2><button class="btn" data-close>Luk</button></div>
+    <div class="sheet-head"><h2 id="dHeading">Opgave</h2><button class="btn" data-close id="dCloseBtn">Luk</button></div>
     <div class="sheet-body">
       <label class="field"><span class="lbl">Titel</span><textarea id="dTitle" rows="2"></textarea></label>
       <div class="field"><span class="lbl">Status</span><div class="seg" id="dStatus"></div></div>
@@ -245,23 +247,24 @@
       <label class="field"><span class="lbl">Note</span><textarea id="dNote" rows="3" placeholder="Mål, materialer, hvem der ved hvad…"></textarea></label>
       <label class="toggle"><input id="dLast" type="checkbox"> 🏁 Skal ske som det sidste</label>
 
-      <div class="section">
+      <div class="section edit-only">
         <h3>⏳ Venter på</h3>
         <ul class="rows" id="dDeps"></ul>
         <input class="search" id="dDepSearch" type="text" placeholder="+ Tilføj: søg efter opgave…" autocomplete="off">
         <ul class="results" id="dDepResults"></ul>
       </div>
-      <div class="section" id="dBlocksWrap">
+      <div class="section edit-only" id="dBlocksWrap">
         <h3>Disse venter på denne</h3>
         <ul class="rows" id="dBlocks"></ul>
       </div>
-      <div class="section">
+      <div class="section edit-only">
         <h3>Historik</h3>
         <ul class="rows hist" id="dHistory"></ul>
       </div>
       <div class="detail-foot">
-        <button class="btn danger" id="dArchive">Arkivér</button>
-        <button class="btn primary" data-close>Gem og luk</button>
+        <button class="btn danger edit-only" id="dArchive">Arkivér</button>
+        <button class="btn primary edit-only" data-close>Gem og luk</button>
+        <button class="btn primary create-only" id="dCreate">Opret opgave</button>
       </div>
     </div>
   </div>
@@ -541,31 +544,39 @@ async function moveTask(id, status, sortOrder, { undoable = true } = {}) {
   refresh();
 }
 
+// Tekst i feltet: opret med det samme. Tomt felt: åbn pop-up'en "Ny opgave".
 async function quickAdd(ev) {
   ev.preventDefault();
   const input = $('#quickInput');
   const title = input.value.trim();
-  if (!title) return;
+  if (!title) { openNew(); return; }
   if (!S.name) await askName();
   input.value = '';
-  const area = S.filter.area || 'andet';
-  const temp = { id: -Date.now(), title, area, status: 'todo', assignee: null, note: null, is_last: 0, sort_order: topOf('todo'), archived: 0 };
+  const ok = await createTask({ title, area: S.filter.area || 'andet' });
+  if (!ok && !input.value) input.value = title;
+}
+
+async function createTask(fields) {
+  const f = { status: 'todo', assignee: null, note: null, is_last: 0, ...fields };
+  const temp = { id: -Date.now(), ...f, sort_order: topOf(f.status), archived: 0 };
   S.seq++;
   S.board.tasks.push(temp);
   S.recent.add(temp.id);
-  S.tab = 'todo';
+  S.tab = f.status;
   renderBoard();
   try {
-    const r = await api('POST', '/api/tasks', { title, area });
+    const r = await api('POST', '/api/tasks', f);
     S.recent.add(r.id);
-    toast(`Tilføjet: ${title}`);
+    toast(`Tilføjet: ${f.title}`);
+    return true;
   } catch (e) {
     S.board.tasks = S.board.tasks.filter((t) => t !== temp);
     renderBoard();
-    if (!input.value) input.value = title;
     toast(e.message);
+    return false;
+  } finally {
+    refresh();
   }
-  refresh();
 }
 
 // ---------- Drag-and-drop (kun desktop) ----------
@@ -674,6 +685,7 @@ function openDetail(id) {
   const t = taskById(id);
   if (!t || id < 0) return;
   D = { id, orig: { ...t }, skipSave: false };
+  setDetailMode(false);
   $('#dTitle').value = t.title;
   seg($('#dStatus'), STATUS, t.status);
   seg($('#dArea'), AREA, t.area);
@@ -737,8 +749,43 @@ function detailValues() {
   };
 }
 
+function setDetailMode(creating) {
+  $('#sheet-detail').classList.toggle('creating', creating);
+  $('#dHeading').textContent = creating ? 'Ny opgave' : 'Opgave';
+  $('#dCloseBtn').textContent = creating ? 'Annullér' : 'Luk';
+}
+
+async function openNew() {
+  if (!S.name) await askName();
+  D = { id: null, skipSave: false };
+  setDetailMode(true);
+  $('#dTitle').value = '';
+  seg($('#dStatus'), STATUS, 'todo');
+  seg($('#dArea'), AREA, S.filter.area || 'andet');
+  $('#dAssignee').value = '';
+  $('#dNote').value = '';
+  $('#dLast').checked = false;
+  renderPeopleChips();
+  openSheet('detail', saveDetail);
+  $('#sheet-detail .sheet-body').scrollTop = 0;
+  setTimeout(() => $('#dTitle').focus(), 50);
+}
+
+function createFromSheet() {
+  const v = detailValues();
+  if (!v.title) {
+    toast('Opgaven skal have en titel');
+    $('#dTitle').focus();
+    return;
+  }
+  D.skipSave = true;
+  closeSheet();
+  createTask(v);
+}
+
 async function saveDetail() {
   if (!D || D.skipSave) return;
+  if (D.id === null) { D = null; return; } // "Annullér" på en ny opgave
   const { id, orig } = D;
   const v = detailValues();
   const diff = {};
@@ -1075,6 +1122,7 @@ $('#menuBtn').addEventListener('click', () => {
 $('#quickAdd').addEventListener('submit', quickAdd);
 $('#dAssignee').addEventListener('input', renderPeopleChips);
 $('#dDepSearch').addEventListener('input', renderDepResults);
+$('#dCreate').addEventListener('click', createFromSheet);
 $('#dArchive').addEventListener('click', async () => {
   if (!D) return;
   const id = D.id;
