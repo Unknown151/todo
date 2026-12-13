@@ -25,6 +25,7 @@ wrangler.toml
    - Deploy command: `npx wrangler d1 migrations apply todo-db --remote && npx wrangler deploy`
    - Non-production branches: lad standarden (`npx wrangler versions upload`) stå.
    - Hvis buildet fejler ved migrationerne med en rettighedsfejl, skal build-tokenet også have **D1 → Edit**.
+   - Det starter ikke et build bare at koble repoet på. Det første build kommer først ved næste push til `main`.
 4. **Domæne.** `todo.rsvn.dk` er sat som custom domain i `wrangler.toml` og oprettes automatisk ved deploy. `workers_dev = false` slår `*.workers.dev`-adressen fra.
 5. **Del linket.** Send `https://todo.rsvn.dk/?k=<ACCESS_KEY>` til familien. Første besøg sætter en cookie, der holder i et år.
 
