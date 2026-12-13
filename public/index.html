@@ -76,6 +76,11 @@
   #quickAdd button { flex: none; padding: 0 20px; border: 0; border-radius: var(--radius); background: var(--accent); color: #fff; font-weight: 700; font-size: 18px; min-height: 54px; }
 
   /* Filtre */
+  .search-row { padding: 2px 14px 6px; }
+  #search { width: 100%; padding: 12px 14px; font-size: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  #search:focus { outline: none; border-color: var(--accent-text); }
+  .search-hint { padding: 0 14px 6px; color: var(--muted); font-size: 15px; }
+  .search-hint button { background: none; border: 0; padding: 6px 4px; color: var(--accent-text); font-weight: 600; text-decoration: underline; }
   .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 15px; font-size: 15px; min-height: 42px; }
@@ -123,7 +128,7 @@
     .col h2 { display: flex; justify-content: space-between; margin: 4px 6px 10px; font-size: 17px; }
     .col h2 .n { color: var(--muted); font-weight: 500; }
     .list { min-height: 50vh; }
-    .add-bar, .top, .chips { padding-left: 24px; padding-right: 24px; }
+    .add-bar, .top, .chips, .search-row, .search-hint { padding-left: 24px; padding-right: 24px; }
     .board { padding: 0 24px; }
   }
 
@@ -212,6 +217,8 @@
 </div>
 
 <div class="wrap">
+  <div class="search-row"><input id="search" type="search" placeholder="🔍 Søg i opgaver…" enterkeyhint="search" autocomplete="off" aria-label="Søg i opgaver"></div>
+  <div class="search-hint" id="searchHint" hidden></div>
   <div class="chips" id="areaChips" role="group" aria-label="Område"></div>
   <div class="chips" id="personChips" role="group" aria-label="Person"></div>
   <nav class="tabs" id="tabs" role="tablist"></nav>
@@ -345,6 +352,7 @@ const S = {
   filter: { area: '', person: '', ...load('filter', {}) },
   tab: localStorage.getItem('fane') || 'todo',
   recent: new Set(),   // nye opgaver vises uanset filter
+  search: '',
   seq: 0,              // tæller lokale ændringer, så en gammel opdatering ikke overskriver dem
   dragging: false,
 };
@@ -409,13 +417,27 @@ function topOf(status) {
   return os.length ? Math.min(...os) - 1 : 0;
 }
 
-function visible(t) {
-  if (S.recent.has(t.id)) return true;
+function passesFilters(t) {
   const f = S.filter;
   if (f.area && t.area !== f.area) return false;
   if (f.person === '__none') return !t.assignee;
   if (f.person) return tokens(t.assignee).some((x) => x.toLowerCase() === f.person.toLowerCase());
   return true;
+}
+
+// Uden accenter og store bogstaver, så "entre" finder "entré".
+const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function matchesSearch(t) {
+  const words = fold(S.search).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = fold([t.title, t.note, t.assignee, AREA[t.area]].join(' '));
+  return words.every((w) => hay.includes(w));
+}
+
+function visible(t) {
+  if (S.recent.has(t.id)) return true;
+  return passesFilters(t) && matchesSearch(t);
 }
 
 function sortCol(status, list) {
@@ -503,16 +525,31 @@ function cardHtml(t) {
 }
 
 function renderBoard() {
+  const statuses = Object.keys(STATUS);
+  const lists = {};
   const counts = {};
-  for (const status of Object.keys(STATUS)) {
-    const list = sortCol(status, S.board.tasks.filter((t) => t.status === status && visible(t)));
-    counts[status] = list.length;
-    $(`.list[data-status="${status}"]`).innerHTML = list.length
-      ? list.map(cardHtml).join('')
-      : `<div class="empty">${status === 'done' ? 'Intet færdigt endnu' : 'Intet her'}</div>`;
-    $(`.col[data-status="${status}"] h2 .n`).textContent = list.length;
+  for (const status of statuses) {
+    lists[status] = sortCol(status, S.board.tasks.filter((t) => t.status === status && visible(t)));
+    counts[status] = lists[status].length;
+  }
+  const searching = !!S.search.trim();
+  // Søger man, og har fanen ingen match, så hop til den første fane, der har.
+  if (searching && !counts[S.tab]) S.tab = statuses.find((st) => counts[st]) || S.tab;
+  const emptyText = (status) => searching ? 'Ingen opgaver matcher' : status === 'done' ? 'Intet færdigt endnu' : 'Intet her';
+  for (const status of statuses) {
+    $(`.list[data-status="${status}"]`).innerHTML = counts[status]
+      ? lists[status].map(cardHtml).join('')
+      : `<div class="empty">${emptyText(status)}</div>`;
+    $(`.col[data-status="${status}"] h2 .n`).textContent = counts[status];
     $(`.col[data-status="${status}"]`).classList.toggle('active', S.tab === status);
   }
+  const hiddenByFilter = searching
+    ? S.board.tasks.filter((t) => !S.recent.has(t.id) && matchesSearch(t) && !passesFilters(t)).length
+    : 0;
+  $('#searchHint').hidden = !hiddenByFilter;
+  $('#searchHint').innerHTML = hiddenByFilter
+    ? `${hiddenByFilter} ${hiddenByFilter === 1 ? 'opgave mere matcher' : 'opgaver mere matcher'}, men er skjult af filtrene. <button type="button" id="clearFilters">Vis alle</button>`
+    : '';
   $('#tabs').innerHTML = Object.entries(STATUS).map(([k, v]) =>
     `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${v} <span class="n">${counts[k]}</span></button>`).join('');
 }
@@ -1136,6 +1173,17 @@ $('#nameForm').addEventListener('submit', (e) => { e.preventDefault(); setName($
 $('#nameCancel').addEventListener('click', () => { $('#namePicker').hidden = true; });
 $('#msNew').addEventListener('submit', (e) => { e.preventDefault(); createMilestone(e.target); });
 $('#msList').addEventListener('submit', (e) => { e.preventDefault(); saveMilestone(e.target); });
+$('#search').addEventListener('input', (e) => { S.search = e.target.value; renderBoard(); });
+$('#search').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') e.target.blur(); // luk tastaturet, resultatet står der allerede
+  if (e.key === 'Escape' && e.target.value) { e.stopPropagation(); e.target.value = ''; S.search = ''; renderBoard(); }
+});
+$('#searchHint').addEventListener('click', (e) => {
+  if (e.target.id !== 'clearFilters') return;
+  S.filter = { area: '', person: '' };
+  localStorage.setItem('filter', JSON.stringify(S.filter));
+  render();
+});
 document.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.open) { e.preventDefault(); openDetail(Number(e.target.dataset.open)); return; }
   if (e.key !== 'Escape') return;
