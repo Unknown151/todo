@@ -1,0 +1,29 @@
+name = "todo"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# Kun todo.rsvn.dk – ingen <navn>.workers.dev-adresse.
+workers_dev = false
+# Preview-versioner fra andre branches end main får en preview-URL på workers.dev.
+# Siden kræver stadig nøgle-cookien der. Sæt til false, hvis du ikke vil have dem.
+preview_urls = true
+
+# Custom domain oprettes automatisk ved deploy (zonen skal ligge i samme konto).
+routes = [
+  { pattern = "todo.rsvn.dk", custom_domain = true }
+]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# Alt går gennem workeren først, så index.html også er bag login.
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "todo-db"
+database_id = "a28bf238-7b53-4aa6-af90-93b59dc3dacf"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
